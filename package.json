@@ -1,0 +1,42 @@
+{
+  "name": "investigation-game",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "test:judge": "node --env-file=.env --conditions=react-server --experimental-strip-types --no-warnings scripts/judge-tests.mjs",
+    "test:suspects": "node --env-file=.env --conditions=react-server --experimental-strip-types --no-warnings scripts/suspect-tests.mjs",
+    "test:safety": "node --experimental-strip-types --no-warnings scripts/safety-tests.mjs",
+    "test:mfa": "node --conditions=react-server --experimental-strip-types --no-warnings scripts/mfa-tests.mjs",
+    "test:breach": "node --conditions=react-server --experimental-strip-types --no-warnings scripts/breach-tests.mjs",
+    "test:community": "node --experimental-strip-types --no-warnings scripts/community-tests.mjs",
+    "test:warnings": "node --experimental-strip-types --no-warnings scripts/review-warning-tests.mjs",
+    "test:community-judge": "node --env-file=.env --conditions=react-server --experimental-strip-types --no-warnings scripts/community-judge-tests.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@node-rs/argon2": "^2.2.2",
+    "drizzle-orm": "^0.45.4",
+    "next": "16.4.6",
+    "pg": "^8.23.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}

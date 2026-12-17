@@ -1,0 +1,43 @@
+#!/bin/sh
+# Stops a push that adds new database migrations until you confirm production already has them.
+# Why: Vercel deploys on every push. Twice (W16, W18) code reached the live site before its
+# migration ran, and pages broke. The rule is: back up, migrate production, THEN push.
+# Turn it on once per clone with:  git config core.hooksPath .githooks
+
+exec 1>&2   # show messages even where Git hides normal output
+zero=0000000000000000000000000000000000000000
+found=""
+
+# Git sends one line per branch being pushed: <local ref> <local sha> <remote ref> <remote sha>
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue   # deleting a branch: nothing to check
+  if [ "$remote_sha" = "$zero" ]; then
+    added=$(git log --format= --name-only --diff-filter=A "$local_sha" --not --remotes -- 'drizzle/*.sql')
+  else
+    added=$(git log --format= --name-only --diff-filter=A "$remote_sha..$local_sha" -- 'drizzle/*.sql')
+  fi
+  [ -n "$added" ] && found="$found$added
+"
+done
+
+[ -z "$found" ] && exit 0
+
+echo ""
+echo "This push adds new database migrations:"
+printf '%s' "$found" | sort -u | sed '/^$/d; s/^/  /'
+echo ""
+echo "Vercel deploys as soon as this push lands. Production must already have these migrations"
+echo "(back up, then: DATABASE_URL=\"\$PROD_URL\" npx drizzle-kit migrate)."
+
+# Ask on the terminal. With no terminal (an editor's Git button), refuse rather than guess.
+if ! { true < /dev/tty; } 2>/dev/null; then
+  echo "No terminal to ask on, so the push is stopped. Push from a terminal to answer."
+  exit 1
+fi
+printf 'Have you migrated production already? Type yes to push: '
+read -r answer < /dev/tty
+if [ "$answer" = "yes" ]; then
+  exit 0
+fi
+echo "Push stopped. Migrate production first, then push again."
+exit 1
