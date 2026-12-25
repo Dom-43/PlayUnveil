@@ -92,6 +92,20 @@
       "when": 1797478966622,
       "tag": "0012_add_paused_status",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798183131639,
+      "tag": "0013_add_bans",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798185311774,
+      "tag": "0014_add_admin_delete",
+      "breakpoints": true
     }
   ]
 }

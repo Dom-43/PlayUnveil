@@ -15,7 +15,7 @@ export default function PrivacyPage() {
           <li>We store your username, a scrambled (hashed) version of your password, and your game progress.</li>
           <li>Your answers and questions to suspects are sent to Anthropic, the company behind the Claude AI, so the AI can reply.</li>
           <li>No adverts, no tracking, no analytics, and we never sell your data.</li>
-          <li>You can delete your account, and everything linked to it, at any time.</li>
+          <li>You can download your data, or delete your account and your game data, at any time.</li>
         </ul>
       </Section>
 
@@ -44,13 +44,20 @@ export default function PrivacyPage() {
           mark it as closed.
         </p>
         <p>
+          <strong>Suspensions.</strong> If we suspend your account, we store when and why. We also keep a log of what admins do:
+          which admin suspended, restored or deleted an account, when, and the reason. If an account is deleted, the log keeps
+          that it happened, but not whose account it was. Admins can see your username, the date you joined, whether you&apos;re
+          suspended, how many answers, reports and draft cases you have (numbers only), and the title and status of cases you sent for review. The admin pages
+          don&apos;t show your answers or your questions to suspects.
+        </p>
+        <p>
           <strong>Your IP address, briefly.</strong> To stop abuse such as password guessing and spam, we count attempts per IP
           address for a short time. We store a one-way hash of the address rather than the address itself, and delete these
           records once the time limit for that count has passed (at most 24 hours).
         </p>
         <p>
           <strong>Security records.</strong> To spot attacks, we keep a short log of security events: for example a failed or
-          successful log-in, a sign-up, an attempt being blocked, or a case being sent for review, approved, reported or hidden after reports. Each record holds the type of event, the time, your
+          successful log-in, a sign-up, an attempt being blocked, or a case being sent for review, approved, reported or hidden after reports, or your data being downloaded. Each record holds the type of event, the time, your
           account (where there is one) and the same one-way hash of your IP address. It never holds your password or anything
           you typed. If our safety checks show the support notice, we only count that it happened, with no account or IP
           address attached. These records are deleted after 30 days.
@@ -116,14 +123,30 @@ export default function PrivacyPage() {
           <li>Login sessions: until you log out, or 30 days at most.</li>
           <li>Rate-limit records (hashed IP addresses): deleted once their time window ends, within 24 hours.</li>
           <li>Security records: 30 days. If you delete your account, they stay until then but are no longer linked to you.</li>
+          <li>
+            Log of admin actions: 12 months. If your account is deleted, the entries about it stay until then but are no longer
+            linked to you.
+          </li>
+          <li>
+            Backups: before some updates we copy the database in case something goes wrong. We delete each copy after about 7 days, so
+            deleted data can stay in one until then.
+          </li>
         </ul>
       </Section>
 
       <Section title="Your choices and rights">
         <p>
-          You can see your progress on your profile, and you can delete your account at any time from your profile page. Deleting
-          it permanently removes your account, sessions, hints, answers, interrogations and the cases you wrote (and any reports about them). Reports you sent about other cases stay, without your account. For anything else, such as a copy of
-          your data or a correction, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+          <strong>See and download your data.</strong> Your progress is on your profile page, where you can also download a file with
+          the data linked to your account. We ask for your password first. The file leaves out your password hash, login
+          session codes and hashed IP addresses, and it doesn&apos;t say who reported or reviewed your cases or suspended you.
+        </p>
+        <p>
+          <strong>Delete your account.</strong> You can do this at any time from your profile page. Deleting
+          it permanently removes your account, sessions, hints, answers, interrogations and the cases you wrote (and any reports about them). Reports you sent about other cases stay, without your account. 
+        </p>
+        <p>
+          You can do both even if your account is suspended: log in and you&apos;ll see the options. For anything else, such as a
+          correction, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
         <p>
           If you are unhappy with how we handle your data, please contact us first. In Australia you can also complain to the
@@ -133,8 +156,8 @@ export default function PrivacyPage() {
 
       <Section title="Age">
         <p>
-          {SITE_NAME} is for people aged {MINIMUM_AGE} and over. If you believe a younger person has an account, email us and we
-          will delete it.
+          {SITE_NAME} is for people aged {MINIMUM_AGE} and over. If you believe a younger person has an account, email us. We
+          will suspend it, check, and then delete it.
         </p>
       </Section>
 

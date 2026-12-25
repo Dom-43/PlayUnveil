@@ -1,5 +1,5 @@
 import "server-only";
-import { sql } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { rateLimits } from "@/lib/db/schema";
 import { logSecurityEvent } from "@/lib/security-log";
@@ -42,3 +42,10 @@ export async function isRateLimited(
   return row.count > limit;
 }
 
+// Gives back ONE attempt, for limits that should only count failures. Call it after a success.
+export async function refundAttempt(key: string): Promise<void> {
+  await db
+    .update(rateLimits)
+    .set({ count: sql`${rateLimits.count} - 1` })
+    .where(and(eq(rateLimits.key, key), gt(rateLimits.count, 0)));
+}

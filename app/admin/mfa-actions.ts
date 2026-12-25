@@ -1,13 +1,13 @@
 "use server";
 
-import { and, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { adminMfa, adminRecoveryCodes, users } from "@/lib/db/schema";
 import { requireAdminForMfa } from "@/lib/auth/admin";
+import { checkAdminCode, readSecret, tooManyCodeAttempts } from "@/lib/auth/admin-code";
 import {
   checkTotp,
-  decryptSecret,
   encryptSecret,
   hashRecoveryCode,
   newRecoveryCodes,
@@ -20,27 +20,7 @@ import { markCurrentSessionMfaVerified } from "@/lib/auth/session";
 import { isRateLimited } from "@/lib/rate-limit";
 import { logSecurityEvent } from "@/lib/security-log";
 
-// Strict limits on code guesses, per admin: 5 per 15 minutes and 20 per day. A random guess has
-// about a 1 in 330,000 chance, so 20 a day would take many years to get lucky (and needs the password too).
-async function tooManyCodeAttempts(userId: string): Promise<boolean> {
-  return (
-    (await isRateLimited(`mfa:${userId}`, 5, 15 * 60)) ||
-    (await isRateLimited(`mfa-day:${userId}`, 20, 24 * 60 * 60))
-  );
-}
 const TOO_MANY = "Too many attempts. Wait 15 minutes and try again.";
-
-// null if the secret can't be decrypted: usually a missing or changed MFA_ENCRYPTION_KEY.
-function readSecret(secretEncrypted: string, userId: string): Buffer | null {
-  try {
-    return decryptSecret(secretEncrypted, userId);
-  } catch {
-    console.error(
-      "Two-factor secret could not be decrypted. Check MFA_ENCRYPTION_KEY.",
-    );
-    return null;
-  }
-}
 
 // ---------- Setup ----------
 
@@ -159,61 +139,11 @@ export async function verifyMfa(
     redirect("/admin");
   }
   const userId = gate.user.id;
-  const input = String(formData.get("code") ?? "")
-    .trim()
-    .slice(0, 40);
-  if (await tooManyCodeAttempts(userId)) {
+  const result = await checkAdminCode(userId, String(formData.get("code") ?? ""), "login");
+  if (result === "too-many") {
     return { error: TOO_MANY };
   }
-
-  const usedRecoveryCode = !/^\d{3}\s?\d{3}$/.test(input);
-  let passed = false;
-
-  if (!usedRecoveryCode) {
-    const [row] = await db
-      .select({
-        secretEncrypted: adminMfa.secretEncrypted,
-        lastUsedStep: adminMfa.lastUsedStep,
-      })
-      .from(adminMfa)
-      .where(eq(adminMfa.userId, userId));
-    const secret = row ? readSecret(row.secretEncrypted, userId) : null;
-    const step =
-      row && secret
-        ? checkTotp(secret, input.replace(/\s/g, ""), row.lastUsedStep)
-        : null;
-    if (step !== null) {
-      // Claim the step in one statement. If two requests race with the same code, only one wins.
-      const claimed = await db
-        .update(adminMfa)
-        .set({ lastUsedStep: step })
-        .where(
-          and(eq(adminMfa.userId, userId), lt(adminMfa.lastUsedStep, step)),
-        )
-        .returning({ userId: adminMfa.userId });
-      passed = claimed.length === 1;
-    }
-  } else {
-    // A recovery code: each works once. Marked used in the same statement that checks it.
-    const used = await db
-      .update(adminRecoveryCodes)
-      .set({ usedAt: sql`now()` })
-      .where(
-        and(
-          eq(adminRecoveryCodes.userId, userId),
-          eq(adminRecoveryCodes.codeHash, hashRecoveryCode(input)),
-          isNull(adminRecoveryCodes.usedAt),
-        ),
-      )
-      .returning({ id: adminRecoveryCodes.id });
-    passed = used.length === 1;
-  }
-
-  if (!passed) {
-    await logSecurityEvent("mfa_failed", {
-      userId,
-      detail: usedRecoveryCode ? "recovery" : "code",
-    });
+  if (result === "wrong") {
     return {
       error:
         "That code didn't work. Codes change every 30 seconds and each works once.",
@@ -221,7 +151,7 @@ export async function verifyMfa(
   }
   await markCurrentSessionMfaVerified();
   await logSecurityEvent(
-    usedRecoveryCode ? "mfa_recovery_used" : "mfa_success",
+    result === "recovery-code" ? "mfa_recovery_used" : "mfa_success",
     { userId },
   );
   redirect("/admin");

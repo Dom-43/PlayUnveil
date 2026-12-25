@@ -47,7 +47,10 @@ async function Review({ params, searchParams }: Pick<PageProps<"/admin/review/[i
   return (
     <>
       <p className="eyebrow mt-6">
-        {found.status} · by {found.author}
+        {found.status} · by{" "}
+        <Link href={`/admin/users/${found.authorId}`} prefetch={false} className="underline">
+          {found.author}
+        </Link>
       </p>
       <h1 className="display mt-2 text-4xl break-words">{content.title}</h1>
       {typeof error === "string" && ERRORS[error] && <p className="error mt-4">{ERRORS[error]}</p>}

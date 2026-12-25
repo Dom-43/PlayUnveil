@@ -24,7 +24,7 @@ export async function UserMenu() {
 
 
   return (
-    <div className="flex items-center gap-3 whitespace-nowrap text-sm text-paper/80 sm:gap-5">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 whitespace-nowrap text-sm text-paper/80 sm:gap-x-5">
       <Link href="/leaderboard" className="transition hover:text-paper">
         Leaderboard
       </Link>

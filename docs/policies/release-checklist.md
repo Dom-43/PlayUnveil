@@ -17,6 +17,7 @@ Run through this before every deploy. Everything must pass; if something fails, 
 - [ ] If any prompt, character sheet, case or model changed: `npm run test:judge` and `npm run test:suspects` pass (about 30 cents)
 - [ ] `npm run test:community` passes (free, offline)
 - [ ] `npm run test:warnings` passes (free, offline)
+- [ ] `npm run test:bans`, `npm run test:admin-users` and `npm run test:account` pass (free; Docker must be running, they use a throwaway local database)
 - [ ] If the AI judge prompt or model changed: `npm run test:community-judge` passes (about 15 cents)
 - [ ] If this release includes a migration: take a manual backup first (see key-management.md for the connection string), store it outside the project folder, and delete it after 7 days
 - [ ] Every few months (and before deleting the only copy): test that a backup restores, by loading it into a throwaway local Postgres and checking the tables and row counts
@@ -38,6 +39,8 @@ Run through this before every deploy. Everything must pass; if something fails, 
 ## After deploying
 
 - [ ] The live site loads; log in, play a case and log out
+- [ ] The live pages show Unveil's own **content**, `/admin` gives a 404 when logged out, and the `server` header says `Vercel`. A 200 status alone proves nothing: a suspended domain also returns 200. Learned from the 25 Dec 2026 incident
+- [ ] No unanswered verification emails from the domain registrar (Cloudflare); ignoring one can take the whole site offline
 - [ ] `/.well-known/security.txt` shows the real domain and email
 - [ ] Security headers are present (check with the browser's DevTools, or a ZAP baseline scan)
 

@@ -38,7 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col">
         <header className="border-b border-line/70 bg-ink/60 backdrop-blur">
-          <div className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-4">
+          <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-4">
             <Link href="/" className="font-display text-base tracking-[0.25em] text-paper sm:text-lg sm:tracking-[0.35em]">
               UNVEIL<span className="text-accent">.</span>
             </Link>

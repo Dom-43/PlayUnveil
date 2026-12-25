@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getPublicCase, rankedCaseIds } from "@/lib/cases";
 import { getMySubmissions } from "@/lib/progress";
 import { DeleteAccountForm } from "./delete-account-form";
+import { DownloadDataForm } from "./download-data-form";
 
 export const metadata = { title: "Your profile · Unveil" };
 
@@ -75,8 +76,11 @@ async function ProfileDetails() {
           </ul>
         </>
       )}
-       <h2 className="section-title">Delete account</h2>
-       <DeleteAccountForm />
+      <h2 className="section-title">Your data</h2>
+      <DownloadDataForm />
+
+      <h2 className="section-title">Delete account</h2>
+      <DeleteAccountForm />
     </>
   );
 }

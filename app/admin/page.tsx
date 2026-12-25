@@ -35,12 +35,19 @@ const EVENT_LABELS: Record<SecurityEventType, string> = {
   community_reports_dismissed: "Reports dismissed",
   community_paused: "Cases paused by reports",
   community_restored: "Cases restored",
+  login_banned: "Suspended players trying to log in",
+  user_banned: "Players suspended",
+  user_unbanned: "Suspensions lifted",
+  user_deleted: "Accounts deleted by an admin",
+  data_downloaded: "Data downloads",
+  download_password_wrong: "Wrong password on data download",
 };
 // Event types that are worth a second look when they appear.
 const NOTABLE = new Set<SecurityEventType>([
   "login_failed",
   "rate_limited",
   "delete_password_wrong",
+  "download_password_wrong",
   "ai_unavailable",
   "wellbeing_flag",
   "mfa_failed",
@@ -49,6 +56,7 @@ const NOTABLE = new Set<SecurityEventType>([
   "community_removed",
   "community_reported",
   "community_paused",
+  "user_deleted",
 ]);
 
 const usd = (n: number) => `$${n.toFixed(n < 1 ? 3 : 2)}`;
@@ -113,6 +121,14 @@ async function AdminHome() {
         {openReports > 0 && `${openReports} open report${openReports === 1 ? "" : "s"}.`}{" "}
         <Link href="/admin/review" prefetch={false} className="underline">
           Open the review queue
+        </Link>
+      </p>
+
+      <h2 className="section-title">Players</h2>
+      <p className="card text-sm">
+        Look up an account, or suspend one.{" "}
+        <Link href="/admin/users" prefetch={false} className="underline">
+          Open players
         </Link>
       </p>
 

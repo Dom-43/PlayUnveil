@@ -21,6 +21,8 @@ What Unveil stores, why, for how long, and what deletes it. This must always mat
 | Rate-limit counts | `rate_limits` | Stop abuse (password guessing, spam, AI costs) | Until the window ends (15 minutes to 24 hours) | Hourly clean-up |
 | Security events | `security_events` | Spot attacks; admin dashboard | 30 days | Hourly clean-up |
 | Admin two-factor secret (encrypted) and recovery code hashes (admins only) | `admin_mfa`, `admin_recovery_codes` | Admin log in | Until two-factor is reset or the account is deleted | Account deletion (cascade); manual reset |
+| Suspension: when and why | `users.banned_at`, `users.ban_reason` | Keep a suspended player out, and tell them why | Until the suspension is lifted or the account is deleted | Lifting it (`/admin/users`); account deletion |
+| Admin actions: which admin suspended, restored or deleted an account, whose, when and why | `admin_actions` | Hold admins to account; answer appeals | 12 months. If either account is deleted, its id becomes empty. A deletion is recorded without the deleted account's id or name | Hourly clean-up |
 | AI usage totals (per day, feature and model: call and token counts only, no user or player text) | `ai_usage` | Estimate AI cost on the admin dashboard | 90 days | Hourly clean-up |
 | Guest hints | The guest's own browser (cookie) | Apply hint penalties for guests | 1 day | The browser |
 
@@ -37,6 +39,15 @@ What Unveil stores, why, for how long, and what deletes it. This must always mat
 - Rate-limit hits are logged **once per window**, so an attacker can't flood the table by repeating blocked requests.
 - When an account is deleted, its events stay until they're 30 days old, but `user_id` becomes empty (`on delete set null`). The `account_deleted` event itself has no user id or IP hash.
 - Writes happen after the response is sent (`after()`), so logging adds no delay and a logging failure never breaks the player's request.
+
+## Things to know about `admin_actions`
+
+- The row is written in the **same transaction** as the action, so a suspension or deletion can't happen without a record.
+- The reason is chosen from a fixed list. There is no free text, so nothing personal can be typed into it.
+
+## Data download
+
+Players can download their data from the profile page, and suspended players from `/suspended` (password required, 5 per hour). `lib/account/export.ts` names every column on purpose. Left out: the password hash, session hashes, two-factor secrets, IP hashes, and who reported, reviewed or suspended. A test (`npm run test:account`) fails if a new table is linked to users, so each one gets a decision.
 
 ## What we never store
 
@@ -59,8 +70,8 @@ What Unveil stores, why, for how long, and what deletes it. This must always mat
 
 ## Account deletion
 
-Deleting an account (profile page, password required) removes the `users` row. The database's `on delete cascade` foreign keys then remove that player's sessions, hint purchases, submissions, interrogation messages and community cases (with their solutions) in the same operation.
+An account can be deleted by its owner (profile page, or `/suspended` while suspended; password required), or by an admin (only a suspended player, with a fresh two-factor code, the typed username and a reason). Both remove the `users` row. The database's `on delete cascade` foreign keys then remove that player's sessions, hint purchases, submissions, interrogation messages and community cases (with their solutions) in the same operation.
 
 ## Review
 
-Check this table whenever a new feature stores data (images in Step 32 next), and update the privacy policy to match. Community cases were added on 17 Dec 2026, and reports (Step 31) on 17 Dec 2026. Note that the `community_reported` security event also links a reporter's account to a case, for 30 days like every security record.
+Check this table whenever a new feature stores data (images in Step 32 next), and update the privacy policy to match. Community cases were added on 17 Dec 2026, reports (Step 31) on 17 Dec 2026, and suspensions, the admin action log and data downloads (Step 33) on 25 Dec 2026. Note that the `community_reported` security event also links a reporter's account to a case, for 30 days like every security record.

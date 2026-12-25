@@ -45,7 +45,7 @@ export async function login(_previous: LoginState | null, formData: FormData): P
     return { error: "Too many attempts. Wait 15 minutes and try again.", username };
   }
   const [user] = await db
-    .select({ id: users.id, passwordHash: users.passwordHash })
+    .select({ id: users.id, passwordHash: users.passwordHash, bannedAt: users.bannedAt })
     .from(users)
     .where(eq(users.username, username))
     .limit(1);
@@ -64,6 +64,13 @@ export async function login(_previous: LoginState | null, formData: FormData): P
     return { error: GENERIC_ERROR, username };
   }
 
+  // Only checked AFTER the right password, so a stranger can't find out who is suspended.
+  // They get a session, but getCurrentUser() ignores it: it only opens the /suspended page.
+  if (user.bannedAt) {
+    await createSession(user.id);
+    await logSecurityEvent("login_banned", { userId: user.id });
+    redirect("/suspended");
+  }
   // A brand-new session on every login (never reuse an old one).
   await createSession(user.id);
   await logSecurityEvent("login_success", { userId: user.id });

@@ -1,10 +1,10 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, sql} from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { db } from "@/lib/db";
-import { sessions, users } from "@/lib/db/schema";
+import { sessions, users, type BanReason} from "@/lib/db/schema";
 
 export const SESSION_COOKIE = "session";
 const SESSION_DAYS = 30;
@@ -47,7 +47,7 @@ export async function findUserBySessionToken(token: string): Promise<CurrentUser
     .select({ id: users.id, username: users.username, role: users.role })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
-    .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, sql`now()`)))
+    .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, sql`now()`), isNull(users.bannedAt)))
     .limit(1);
 
   return row ?? null;
@@ -63,6 +63,35 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   }
   return findUserBySessionToken(token);
 });
+
+export type SuspendedUser = { id: string; username: string; bannedAt: Date; banReason: BanReason };
+
+// The opposite of findUserBySessionToken: ONLY finds suspended players.
+// A session is always one or the other, never both.
+export async function findSuspendedUserBySessionToken(token: string): Promise<SuspendedUser | null> {
+  const [row] = await db
+    .select({ id: users.id, username: users.username, bannedAt: users.bannedAt, banReason: users.banReason })
+    .from(sessions)
+    .innerJoin(users, eq(sessions.userId, users.id))
+    .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, sql`now()`), isNotNull(users.bannedAt)))
+    .limit(1);
+  if (!row?.bannedAt || !row.banReason) {
+    return null;
+  }
+  return { id: row.id, username: row.username, bannedAt: row.bannedAt, banReason: row.banReason };
+}
+
+// ONLY for the /suspended page. Everything else must use getCurrentUser().
+export const getSuspendedUser = cache(async (): Promise<SuspendedUser | null> => {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token ? findSuspendedUserBySessionToken(token) : null;
+});
+
+// The owner of the account, suspended or not. ONLY for downloading your data and deleting your
+// account (app/profile/actions.ts): a suspension doesn't take those rights away.
+export async function getAccountOwner(): Promise<{ id: string; username: string } | null> {
+  return (await getCurrentUser()) ?? (await getSuspendedUser());
+}
 
 export async function deleteCurrentSession(): Promise<void> {
   const cookieStore = await cookies();

@@ -55,16 +55,18 @@ export async function reportCase(
     const [found] = await tx
       .select({ authorId: communityCases.authorId })
       .from(communityCases)
+      .innerJoin(users, eq(users.id, communityCases.authorId))
       .where(
         and(
           eq(communityCases.id, caseId),
           eq(communityCases.status, "published"),
+          isNull(users.bannedAt), // a suspended player's cases are hidden already
         ),
       )
       .limit(1)
       // Lock the case row: reports on the same case are handled one at a time, so three reports
       // arriving together can't each count only two and all miss the pause.
-      .for("update");
+      .for("update", { of: communityCases });
     if (!found) {
       return "not-found";
     }
@@ -81,7 +83,7 @@ export async function reportCase(
     }
 
     // Count different reporters with open reports, ignoring accounts younger than the minimum age
-    // (and deleted accounts, whose reports no longer have a reporter).
+    // (and deleted accounts, whose reports no longer have a reporter) and suspended accounts.
     const [{ reporters }] = await tx
       .select({ reporters: countDistinct(communityReports.reporterId) })
       .from(communityReports)
@@ -90,6 +92,7 @@ export async function reportCase(
         and(
           eq(communityReports.caseId, caseId),
           isNull(communityReports.resolvedAt),
+          isNull(users.bannedAt),
           lte(
             users.createdAt,
             sql`now() - make_interval(hours => ${MIN_REPORTER_AGE_HOURS})`,

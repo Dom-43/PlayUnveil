@@ -1,11 +1,11 @@
 import "server-only";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { communityCases, communityCaseSolutions, users } from "@/lib/db/schema";
 import { isCaseId } from "./access";
 
 // Everything here only ever returns PUBLISHED cases. A draft, a case waiting for review, a rejected
-// or a removed case looks exactly like one that doesn't exist.
+// or a removed case looks exactly like one that doesn't exist. So does any case by a suspended player.
 
 export async function listPublishedCases() {
   return db
@@ -17,7 +17,7 @@ export async function listPublishedCases() {
     })
     .from(communityCases)
     .innerJoin(users, eq(users.id, communityCases.authorId))
-    .where(eq(communityCases.status, "published"))
+    .where(and(eq(communityCases.status, "published"), isNull(users.bannedAt)))
     .orderBy(desc(communityCases.publishedAt))
     .limit(100);
 }
@@ -34,7 +34,7 @@ export async function getPlayableCase(caseId: string) {
     })
     .from(communityCases)
     .innerJoin(users, eq(users.id, communityCases.authorId))
-    .where(and(eq(communityCases.id, caseId), eq(communityCases.status, "published")))
+    .where(and(eq(communityCases.id, caseId), eq(communityCases.status, "published"), isNull(users.bannedAt)))
     .limit(1);
   return row ?? null;
 }
@@ -51,7 +51,8 @@ export async function getPlayableSecret(caseId: string) {
     })
     .from(communityCases)
     .innerJoin(communityCaseSolutions, eq(communityCaseSolutions.caseId, communityCases.id))
-    .where(and(eq(communityCases.id, caseId), eq(communityCases.status, "published")))
+    .innerJoin(users, eq(users.id, communityCases.authorId))
+    .where(and(eq(communityCases.id, caseId), eq(communityCases.status, "published"), isNull(users.bannedAt)))
     .limit(1);
   return row ?? null;
 }

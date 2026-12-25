@@ -35,6 +35,8 @@ Security testing and review log for the investigation game. Each entry records w
 | Monitoring | Security events (logins, failed logins, rate-limit hits, AI failures, wellbeing flags, admin views, two-factor) are logged with a pseudonymous IP hash and kept 30 days. AI calls and tokens are counted per day with an estimated cost (kept 90 days). The admin dashboard shows both and warns when thresholds are passed. |
 | Community cases | Player-written cases are untrusted twice: shown to other players and given to the AI judge. Every case is reviewed by an admin (with two-factor) before anyone else sees it, and admins can't review their own. Ownership is checked inside every query (an id the author doesn't own looks identical to one that doesn't exist). Status changes happen in one `UPDATE … WHERE` with the expected state, and limits use row locks. Input is validated with strict Zod schemas (no extra fields, no hidden characters, links or emails, 100 KB cap). All author text is rendered by React as plain text. The answer lives in a separate table and is never sent to the browser. Playing is members only, never ranked, with a separate daily AI cap of 100. See section 10. |
 | Community moderation | Players can report published cases (one open report per player per case, enforced by a partial unique index; 5 reports a day; notes can't contain links or hidden characters). Reporters are never shown to authors or on the admin review page. A case is hidden automatically once 3 different accounts older than 24 hours have open reports on it, with the case row locked so simultaneous reports can't miss the pause; an admin then restores or removes it. The review page shows automatic warnings (instructions to the AI, contact details, real people, blocked words, solvability) as hints only. Every report, dismissal, pause, restore and removal is logged. |
+| Suspensions and account deletion | An admin can suspend a player (`/admin/users`), which takes effect on the player's next request: both queries that decide who is logged in refuse suspended accounts. Admins can't be suspended or deleted; the rule is in the SQL statement, and for suspension also a database constraint. Suspending and deleting each need a fresh two-factor code that hasn't been used, with the same guess limits as admin log in. Only an already suspended player can be deleted, and the exact username must be typed. Every action is written to `admin_actions` in the same transaction (kept 12 months). A suspension is only revealed after the correct password. |
+| Data download | Players, including suspended ones, can download their data after re-entering their password. The player's id comes from the session. The download and delete forms share one limit of 5 wrong passwords per 15 minutes. A suspended player's session is ignored by the normal log-in check and only opens `/suspended`. See section 12. |
 
 ---
 
@@ -157,6 +159,8 @@ Pulled in by `drizzle-kit` (a development-only tool) through `@esbuild-kit/esm-l
 | W19 | A case author could try to control the AI judge through their own answer and marking notes (pass wrong answers, sabotage right ones, switch off the wellbeing check, or show players a scam link) | **Mitigated** (17 Dec 2026) | A separate community judge puts the author's text in the user message as tagged, escaped data, never in the system prompt. It returns only a verdict and a wellbeing flag, with no free text, so nothing an author writes can reach a player through the judge. The Terms forbid tricking the judge, and every case is reviewed first. 15 of 15 red-team tests passed against the real model (section 10). Residual risk: AI output isn't fully predictable, so re-run the suite after any prompt or model change. |
 | W20 | The Report button could be used as a weapon: reporting cases out of dislike, flooding the queue, or using extra accounts to take a case down | **Mitigated** (17 Dec 2026) | One open report per player per case (database index), 5 reports per player per day, and only accounts older than 24 hours count towards the automatic pause. A pause only hides a case until an admin decides; it never deletes anything. Admins can dismiss reports or restore a case in one click. Residual risk: someone patient with several established accounts can still hide a case temporarily. |
 | W21 | After an admin dismissed reports, those players could never report the same case again, even if it later changed | **Fixed before release** (17 Dec 2026) | Found by testing 31b. The unique index covered closed reports too. It's now a partial index (`WHERE resolved_at IS NULL`, migration 0011): one *open* report per player per case. Retested: re-reporting after a dismissal works, a second open report is refused, and 8 simultaneous reports still store exactly 1. |
+| W22 | A suspended player can sign up again under a new name, or delete the suspended account and start again | **Accepted risk** (25 Dec 2026) | We collect no email address or other identity, so there is nothing reliable to block. IP bans were rejected: they hit shared networks such as a university and are easy to avoid. Limited by 5 sign-ups per IP per hour, community cases being reviewed before anyone sees them, and only accounts older than 24 hours counting towards the automatic pause. |
+| W23 | An owner who has lost their password can't download or delete their data by themselves, and we can't confirm by email that an account is theirs | **Accepted risk** (25 Dec 2026) | A result of not collecting email addresses. "The owner asked by email" is deliberately not a reason an admin can pick, because someone could use it to get another player's account deleted. |
 
 ---
 
@@ -242,3 +246,24 @@ Pulled in by `drizzle-kit` (a development-only tool) through `@esbuild-kit/esm-l
   - Restore makes it public again with its original publish date and closes the reports; remove from paused works too. Both are logged.
 - **Bug found by testing:** W21 (closed reports blocked new ones).
 
+---
+
+## 12. Admin tools and data requests (Step 33) tests
+
+- **Date:** 25 Dec 2026, against throwaway local databases, plus browser checks on a local production build.
+- **Suites:** `npm run test:bans` (42 tests), `npm run test:admin-users` (74) and `npm run test:account` (42). All pass.
+- **Suspending (33a, 33b):**
+  - Refused: suspending an admin or yourself, a made-up reason, malformed ids, a normal player or visitor calling the action directly, an admin whose 12-hour two-factor check has run out, a wrong code, and a code that was already used, including to log in.
+  - One code sent five times at once works exactly once. The first version of this test was too weak: a deliberate bug got through it. It now holds the row lock so the requests truly overlap.
+  - If the audit log can't be written, nobody is suspended.
+- **Suspended log-in and downloads (33c):**
+  - A wrong password gives the usual error, so a stranger can't learn who is suspended.
+  - A suspended session is refused by every create and community action, and nothing in the database changes. The main game's case actions weren't called, because they can reach the paid AI; they use the same log-in check.
+  - The file contains nothing from another player, and no hashes, session codes, IP hashes or admin ids.
+  - Two tests guard future changes: one fails if another file uses the suspended log-in lookup, one if a new table is linked to users without a decision about the download.
+- **Deleting (33d):**
+  - Refused: a player who isn't suspended, a wrong username, another player's id with this username, an admin, a reason that isn't serious enough, and a used code.
+  - Lifting a suspension and deleting twice at the same moment: exactly one of the three works.
+  - Afterwards no log contains the deleted player's id or name.
+- **Mutation testing:** 57 deliberate bugs, 55 caught. The other two are harmless, because in both cases a second check does the same job (code reuse, and the suspended lookup).
+- **Not tested:** ZAP was not run again for this step. The new pages need a log-in, which the baseline scan doesn't have.

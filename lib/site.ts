@@ -8,7 +8,7 @@ export const CONTACT_EMAIL = "playunveil@gmail.com";
 export const MINIMUM_AGE = 16;
 
 // The date the policies last changed. Update it whenever you change their wording.
-export const POLICIES_UPDATED = "17 December 2026";
+export const POLICIES_UPDATED = "25 December 2026";
 
 // security.txt must say when it stops being valid (at most a year ahead). Renew it before then.
 export const SECURITY_TXT_EXPIRES = "2027-12-01T00:00:00.000Z";

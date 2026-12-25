@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, sql, isNull} from "drizzle-orm";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -36,6 +36,7 @@ export async function checkAdminGate(
       and(
         eq(sessions.id, hashToken(token)),
         gt(sessions.expiresAt, sql`now()`),
+        isNull(users.bannedAt), // this query is separate from session.ts, so it needs its own check
       ),
     )
     .limit(1);

@@ -26,7 +26,26 @@ export default function TermsPage() {
           </li>
           <li>Don&apos;t write abusive, hateful or illegal content in your answers or questions.</li>
         </ul>
-        <p>We may remove leaderboard scores or close accounts that break these rules.</p>
+        <p>We may remove leaderboard scores, or suspend or delete accounts that break these rules.</p>
+      </Section>
+
+      <Section title="Suspended and deleted accounts">
+        <p>
+          We can suspend an account that breaks these terms: for example for harassment, inappropriate content or usernames,
+          cheating, spam, or misusing reports. An account that belongs to someone under {MINIMUM_AGE} is suspended and then deleted.
+        </p>
+        <p>
+          While an account is suspended, you can&apos;t play, and your cases and leaderboard place are hidden. You can still log in
+          to see the reason, download your data or delete your account. Please don&apos;t open another account to get around it.
+        </p>
+        <p>
+          We only delete an account ourselves for serious reasons: the player is under {MINIMUM_AGE}, inappropriate content, spam or a
+          fake account, or something equally serious. Deleting can&apos;t be undone.
+        </p>
+        <p>
+          If you think we got it wrong, email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> and we&apos;ll look at it again.
+          If we agree, we lift the suspension, and your cases and scores come back.
+        </p>
       </Section>
 
       <Section title="Cases you write">
@@ -41,7 +60,7 @@ export default function TermsPage() {
           <li>not try to trick the AI judge, for example by putting instructions in the marking notes.</li>
         </ul>
         <p>
-          We can turn a case down, or remove one that is already published, at any time, and we&apos;ll tell you why. We may close
+          We can turn a case down, or remove one that is already published, at any time, and we&apos;ll tell you why. We may suspend
           accounts that keep breaking these rules. If you see a case that breaks them, use the Report button on the case, or email{" "}
           <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
@@ -51,7 +70,7 @@ export default function TermsPage() {
         </p>
         <p>
           Please use reports honestly. Don&apos;t report a case just because you don&apos;t like it, and don&apos;t use extra accounts
-          to report. We may close accounts that misuse reports.
+          to report. We may suspend accounts that misuse reports.
         </p>
         <p>
           You keep the rights to your case. By sending it for review, you let {SITE_NAME} store it, show it to players and send it

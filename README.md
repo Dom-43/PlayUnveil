@@ -28,6 +28,8 @@ Unveil puts untrusted input in front of an AI and in front of other players, the
 | **AI suspects (least privilege)** | Each suspect's AI receives only that character's own sheet, never the solution, so even a complete jailbreak can't confess to something it was never told. Output is checked against a per-suspect `neverSay` list. |
 | **Community cases** | Strict Zod validation (unknown fields refused, hidden characters and links refused), ownership checked inside every query (IDOR-proof), row locks against race conditions, and a two-factor admin review before anything goes public. The author's text reaches the AI only as tagged data, and the community judge can return a verdict but no free text. |
 | **Moderation** | Reports (one open report per player per case, enforced by a partial unique index), automatic reviewer warnings, and an automatic pause after 3 reports from established accounts, race-tested with a row lock. |
+| **Suspensions and deletion** | A suspension takes effect on the player's next request and is only revealed after the correct password. Suspending or deleting needs a fresh two-factor code; only an already suspended player can be deleted, and admins can't be. Each action is written to an audit log in the same transaction, so nothing happens without a record. |
+| **Data requests** | Players can download or delete their own data after re-entering their password, even while suspended. Suspended players get a session that opens one page only: the normal login check ignores it, so new pages are closed to them by default. |
 | **Abuse limits** | Database-backed rate limits on every sensitive action. IP addresses are stored only as keyed HMAC-SHA-256 hashes. |
 | **Database** | Parameterised queries (Drizzle), Row Level Security on every table, TLS with certificate verification to the hosted database. |
 | **Monitoring** | Security event log (30-day retention), AI cost tracking and an admin dashboard with automatic warnings. |
@@ -43,9 +45,14 @@ Unveil puts untrusted input in front of an AI and in front of other players, the
 | `npm run test:mfa` | 31 tests: RFC 6238 vectors, encryption, tampering | Offline |
 | `npm run test:breach` | The breached-password check, against a fake service (`-- --live` uses the real one) | Offline |
 | `npm run test:safety` | The self-harm phrase check (at-risk messages caught, story sentences ignored) | Offline |
+| `npm run test:bans` | 42 tests on suspensions: every login path, races, audit log failures, retention | Offline, local Docker database |
+| `npm run test:admin-users` | 74 tests on the admin tools: stolen sessions, reused two-factor codes, forged ids, deletion | Offline, local Docker database |
+| `npm run test:account` | 42 tests on the suspended login, data download and deletion, including a check that no other player's data is in the file | Offline, local Docker database |
 | `npm run test:judge` | Prompt-injection attacks against the real AI judge | ~15 cents |
 | `npm run test:suspects` | Jailbreak and consistency tests against a real AI suspect | ~10 cents |
 | `npm run test:community-judge` | 15 attacks where the **case author** is the attacker | ~15 cents |
+
+The three database suites were **mutation-tested**: 55 of 57 deliberate bugs were caught, and the other two are harmless because a second check does the same job.
 
 Plus manual testing in the browser for IDOR, stored XSS, review bypass, race conditions and answer leakage, and OWASP ZAP baseline scans. Every test, result and limitation is recorded in [`docs/security-findings.md`](docs/security-findings.md).
 
@@ -53,9 +60,9 @@ Plus manual testing in the browser for IDOR, stored XSS, review bypass, race con
 
 The project keeps an honest record of what went wrong:
 
-- **[Weaknesses log](docs/security-findings.md#6-weaknesses-log):** 21 entries, each fixed, mitigated or explicitly accepted with a reason, for example a cookie-based hint bypass (fixed), brute-forcing the leaderboard (fixed by design), and the Report button as a weapon (mitigated, with the remaining risk stated).
+- **[Weaknesses log](docs/security-findings.md#6-weaknesses-log):** 23 entries, each fixed, mitigated or explicitly accepted with a reason, for example a cookie-based hint bypass (fixed), brute-forcing the leaderboard (fixed by design), and the Report button as a weapon (mitigated, with the remaining risk stated).
 - **Bugs found by testing before release,** for example a duplicate-report rule that also blocked legitimate re-reports, and a race where simultaneous reports missed the automatic pause (it failed 4 times in 5 without the row lock).
-- **[Incident log](docs/policies/incident-response.md):** two real production incidents where code was deployed before its database migration, the write-ups, and the process fix (a pre-push hook that stops a push containing new migrations until production is migrated).
+- **[Incident log](docs/policies/incident-response.md):** three real production incidents. Twice, code was deployed before its database migration; the fix is a pre-push hook that asks for confirmation before a push containing new migrations. Once, the registrar suspended the domain over an unfinished verification, and status-code checks missed it because the suspension page also returned 200; release checks now look at page content.
 
 ## Policies
 

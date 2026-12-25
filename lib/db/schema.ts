@@ -1,6 +1,19 @@
 import { sql } from "drizzle-orm";
 import { check, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp,uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { CommunityCaseContent, CommunityCaseSecret } from "../community/validate";
+
+// Why an account was suspended. A fixed list, so nothing private gets typed into it.
+export const banReasons = [
+  "harassment",
+  "inappropriate_content",
+  "cheating",
+  "report_abuse",
+  "spam",
+  "underage",
+  "other",
+] as const;
+export type BanReason = (typeof banReasons)[number];
+
 // Players.
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -10,9 +23,21 @@ export const users = pgTable("users", {
   // there is deliberately no page, form or action in the app that changes this.
   role: text("role", { enum: ["player", "admin"] }).notNull().default("player"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  // Both empty = a normal account. Both set = suspended (lib/admin/users.ts).
+  bannedAt: timestamp("banned_at", { withTimezone: true }),
+  banReason: text("ban_reason", { enum: banReasons }),
 },
 // The database itself refuses any other role, even from a typo in hand-written SQL.
-(table) => [check("users_role_check", sql`${table.role} in ('player', 'admin')`)],
+(table) => [
+  check("users_role_check", sql`${table.role} in ('player', 'admin')`),
+  // A suspension always has a reason, and an admin can never be suspended, whatever the app does.
+  check("users_ban_check", sql`(${table.bannedAt} is null) = (${table.banReason} is null)`),
+  check(
+    "users_ban_reason_check",
+    sql`${table.banReason} in ('harassment', 'inappropriate_content', 'cheating', 'report_abuse', 'spam', 'underage', 'other')`,
+  ),
+  check("users_admin_not_banned_check", sql`${table.role} <> 'admin' or ${table.bannedAt} is null`),
+],
 );
 
 // Who is logged in. The id is a HASH of the token in the player's cookie,
@@ -116,6 +141,12 @@ export const securityEventTypes = [
   "community_reports_dismissed",
   "community_paused",
   "community_restored",
+  "login_banned",
+  "user_banned",
+  "user_unbanned",
+  "user_deleted",
+  "data_downloaded",
+  "download_password_wrong",
 ] as const;
 export type SecurityEventType = (typeof securityEventTypes)[number];
 
@@ -174,6 +205,28 @@ export const adminRecoveryCodes = pgTable(
     usedAt: timestamp("used_at", { withTimezone: true }),
   },
   (table) => [index("admin_recovery_codes_user_idx").on(table.userId)],
+).enableRLS();
+
+// What admins did to accounts: who, what, to whom and when. Written in the same transaction as the
+// action itself (unlike security_events, which is best effort). The app only ever adds rows here.
+export const adminActionTypes = ["ban", "unban", "delete"] as const;
+
+export const adminActions = pgTable(
+  "admin_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Both are kept if the account is deleted, but no longer linked to anyone.
+    adminId: uuid("admin_id").references(() => users.id, { onDelete: "set null" }),
+    targetUserId: uuid("target_user_id").references(() => users.id, { onDelete: "set null" }),
+    action: text("action", { enum: adminActionTypes }).notNull(),
+    reason: text("reason", { enum: banReasons }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("admin_actions_action_check", sql`${table.action} in ('ban', 'unban', 'delete')`),
+    index("admin_actions_time_idx").on(table.createdAt),
+    index("admin_actions_target_idx").on(table.targetUserId, table.createdAt),
+  ],
 ).enableRLS();
 
 // ---------- Community cases (Step 30) ----------

@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { submissions, users } from "@/lib/db/schema";
 import { rankedCaseIds } from "@/lib/cases";
@@ -28,6 +28,7 @@ export async function getLeaderboard(limit = 50) {
     })
     .from(firstAttempts)
     .innerJoin(users, eq(users.id, firstAttempts.userId))
+    .where(isNull(users.bannedAt)) // suspended players are hidden, and come back if unbanned
     .groupBy(users.id, users.username)
     .orderBy(desc(score), asc(users.username))
     .limit(limit);
