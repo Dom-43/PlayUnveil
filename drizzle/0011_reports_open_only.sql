@@ -1,0 +1,2 @@
+DROP INDEX "community_reports_case_reporter_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "community_reports_open_reporter_idx" ON "community_reports" USING btree ("case_id","reporter_id") WHERE "community_reports"."resolved_at" is null;

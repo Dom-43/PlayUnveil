@@ -1,0 +1,2 @@
+ALTER TABLE "community_cases" DROP CONSTRAINT "community_cases_status_check";--> statement-breakpoint
+ALTER TABLE "community_cases" ADD CONSTRAINT "community_cases_status_check" CHECK ("community_cases"."status" in ('draft', 'pending', 'published', 'paused', 'rejected', 'removed'));

@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+/* ---------- Design tokens: the whole Unveil palette lives here ---------- */
+@theme inline {
+  --color-ink: #09090b;       /* page background, almost black */
+  --color-surface: #111114;   /* cards and panels */
+  --color-line: #27272d;      /* borders */
+  --color-muted: #8d8b93;     /* secondary text */
+  --color-paper: #ece8e1;     /* main text: warm off-white, like old paper */
+  --color-accent: #c8372d;    /* the one red, used sparingly */
+
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-playfair);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--color-ink);
+  /* The spotlight: a soft warm glow falling from the top of the page. */
+  background-image: radial-gradient(ellipse 70% 45% at 50% -5%, rgb(255 236 210 / 0.1), transparent 70%);
+  background-repeat: no-repeat;
+  color: var(--color-paper);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-paper);
+}
+
+/* ---------- Reusable pieces, so every page looks the same ---------- */
+@layer components {
+  .display {
+    @apply font-display tracking-tight text-paper;
+  }
+  .eyebrow {
+    @apply text-xs uppercase tracking-[0.3em] text-muted;
+  }
+  .section-title {
+    @apply mt-14 mb-4 flex items-center gap-4 text-xs uppercase tracking-[0.3em] text-muted;
+  }
+  /* A thin line after each section title. */
+  .section-title::after {
+    content: "";
+    @apply h-px flex-1 bg-line;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-surface/80 p-5;
+  }
+  .card-link {
+    @apply transition duration-300 hover:-translate-y-0.5 hover:border-accent/60 hover:shadow-[0_0_40px_-12px] hover:shadow-accent/40;
+  }
+  .field {
+    @apply block w-full rounded-lg border border-line bg-ink/70 p-2.5 text-paper outline-none transition placeholder:text-muted/60 focus:border-accent/70;
+  }
+  .btn {
+    @apply inline-block rounded-full bg-paper px-6 py-2.5 font-medium text-ink transition hover:bg-white disabled:opacity-40;
+  }
+  .btn-ghost {
+    @apply inline-block rounded-full border border-line px-4 py-1.5 text-sm text-paper transition hover:border-paper/50 disabled:opacity-40;
+  }
+  .badge {
+    @apply rounded-full border border-line px-3 py-1 text-[0.65rem] uppercase tracking-[0.25em] text-muted;
+  }
+  .back-link {
+    @apply text-sm text-muted transition hover:text-paper;
+  }
+  .error {
+    @apply text-sm text-red-400;
+  }
+}
+
+/* ---------- "Unveil" animation: content fades up out of a blur ---------- */
+@keyframes unveil {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.reveal {
+  animation: unveil 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Children of .reveal-list appear one after another. */
+.reveal-list > * {
+  animation: unveil 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.reveal-list > *:nth-child(2) { animation-delay: 0.08s; }
+.reveal-list > *:nth-child(3) { animation-delay: 0.16s; }
+.reveal-list > *:nth-child(4) { animation-delay: 0.24s; }
+.reveal-list > *:nth-child(5) { animation-delay: 0.32s; }
+.reveal-list > *:nth-child(n + 6) { animation-delay: 0.4s; }
+
+/* Respect visitors who turn on "reduce motion" in their system settings. */
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .reveal-list > * {
+    animation: none;
+  }
+  .card-link {
+    transition: none;
+  }
+}

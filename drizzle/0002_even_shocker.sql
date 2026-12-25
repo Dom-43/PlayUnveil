@@ -1,0 +1,1 @@
+CREATE INDEX "submissions_user_case_time_idx" ON "submissions" USING btree ("user_id","case_id","created_at");
